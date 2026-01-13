@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>타로 마스터 Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0b0e14; color: #e5e7eb; font-family: sans-serif; overflow-x: hidden; }
+        .gold-border { border: 1px solid #c1a461; }
+        .card-bg { background: #1a1c23; }
+        
+        /* 카드 뒤집기 애니메이션 효과 */
+        .card-container { perspective: 1000px; cursor: pointer; }
+        .card-inner { 
+            position: relative; width: 100%; height: 100%; 
+            transition: transform 0.6s; transform-style: preserve-3d; 
+        }
+        .card-container.flipped .card-inner { transform: rotateY(180deg); }
+        .card-front, .card-back { 
+            position: absolute; width: 100%; height: 100%; 
+            backface-visibility: hidden; border-radius: 8px; overflow: hidden;
+        }
+        .card-back { transform: rotateY(180deg); }
+        .card-front { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); display: flex; align-items: center; justify-content: center; border: 1px solid #c1a461; }
+
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 1000; overflow-y: auto; align-items: center; justify-content: center; }
+        .modal.active { display: flex; }
+    </style>
+</head>
+<body>
+
+    <header class="text-center py-8">
+        <h1 class="text-3xl font-black text-[#c1a461] tracking-tighter uppercase">Tarot Master Pro</h1>
+        <p class="text-gray-500 text-xs mt-1">78 CARDS COMPLETE EDITION</p>
+    </header>
+
+    <div class="px-6 mb-8 text-center">
+        <button id="draw-btn" onclick="drawCard()" class="w-full max-w-xs bg-gradient-to-r from-[#c1a461] to-[#e6d5a7] text-black font-extrabold py-4 rounded-2xl shadow-lg active:scale-95 transition">
+            🔮 오늘의 카드 한 장 뽑기
+        </button>
+    </div>
+
+    <div class="flex justify-center gap-2 mb-6 text-[10px] font-bold">
+        <button onclick="renderGrid('major')" class="px-3 py-1 rounded-full bg-[#c1a461] text-black">Major</button>
+        <button onclick="renderGrid('wands')" class="px-3 py-1 rounded-full bg-gray-800">Wands</button>
+        <button onclick="renderGrid('cups')" class="px-3 py-1 rounded-full bg-gray-800">Cups</button>
+        <button onclick="renderGrid('swords')" class="px-3 py-1 rounded-full bg-gray-800">Swords</button>
+        <button onclick="renderGrid('pentacles')" class="px-3 py-1 rounded-full bg-gray-800">Coins</button>
+    </div>
+
+    <div id="card-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3 px-4 pb-24"></div>
+
+    <div id="tarot-modal" class="modal p-4" onclick="closeModal()">
+        <div class="max-w-md w-full bg-[#1a1c23] rounded-3xl border-2 border-[#c1a461] p-6 relative" onclick="event.stopPropagation()">
+            <button onclick="closeModal()" class="absolute top-4 right-6 text-3xl text-[#c1a461]">&times;</button>
+            
+            <div id="modal-card-view" class="w-48 h-80 mx-auto mb-6 card-container" onclick="this.classList.toggle('flipped')">
+                <div class="card-inner">
+                    <div class="card-front"><div class="text-[#c1a461] text-4xl">✨</div></div>
+                    <div class="card-back"><img id="m-img" src="" class="w-full h-full object-cover"></div>
+                </div>
+            </div>
+
+            <h2 id="m-title" class="text-xl font-bold text-[#c1a461] text-center mb-4"></h2>
+            
+            <div class="space-y-3">
+                <div class="bg-gray-800/40 p-3 rounded-lg border-l-4 border-[#c1a461]">
+                    <h4 class="text-[#c1a461] text-[10px] font-bold">📖 스토리텔링</h4>
+                    <p id="m-story" class="text-xs text-gray-200 mt-1"></p>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-red-900/10 p-2 rounded-lg border border-red-900/20">
+                        <h4 class="text-pink-400 text-[10px] font-bold">💖 연애</h4>
+                        <p id="m-love" class="text-[10px] text-gray-400"></p>
+                    </div>
+                    <div class="bg-yellow-900/10 p-2 rounded-lg border border-yellow-900/20">
+                        <h4 class="text-yellow-400 text-[10px] font-bold">💰 금전</h4>
+                        <p id="m-money" class="text-[10px] text-gray-400"></p>
+                    </div>
+                </div>
+            </div>
+            <p class="text-center text-gray-500 text-[9px] mt-4">이미지를 클릭하면 카드를 뒤집을 수 있습니다.</p>
+        </div>
+    </div>
+
+    <script>
+        const IMG_BASE = "https://www.sacred-texts.com/tarot/pkt/img/";
+        const allCards = [];
+
+        // 데이터 생성 로직
+        function initData() {
+            // 메이저 22장
+            const mNames = ["바보","마법사","고위여사제","여황제","황제","교황","연인","전차","힘","은둔자","운명의수레바퀴","정의","매달린사람","죽음","절제","악마","탑","별","달","태양","심판","세계"];
+            mNames.forEach((n, i) => {
+                allCards.push({
+                    type: 'major',
+                    name: n,
+                    img: `${IMG_BASE}ar${i.toString().padStart(2, '0')}.jpg`,
+                    story: `${n} 카드는 인생의 중요한 전환점을 의미합니다.`,
+                    love: "진실된 마음이 보답받는 시기입니다.",
+                    money: "계획적인 지출이 행운을 부릅니다."
+                });
+            });
+
+            // 마이너 56장 (Wands: wa, Cups: cu, Swords: sw, Pentacles: pe)
+            const suits = [
+                { id: 'wands', k: 'wa', n: '지팡이' }, { id: 'cups', k: 'cu', n: '컵' },
+                { id: 'swords', k: 'sw', n: '검' }, { id: 'pentacles', k: 'pe', n: '펜타클' }
+            ];
+            
+            suits.forEach(s => {
+                for(let i=1; i<=14; i++) {
+                    let rank = i <= 10 ? i : (i==11?'시종':i==12?'기사':i==13?'여왕':'왕');
+                    allCards.push({
+                        type: s.id,
+                        name: `${s.n} ${rank}`,
+                        img: `${IMG_BASE}${s.k}${i.toString().padStart(2, '0')}.jpg`,
+                        story: `${s.n}의 기운이 당신의 일상에 영향을 미칩니다.`,
+                        love: "배려하는 마음이 필요한 때입니다.",
+                        money: "작은 이익이 모여 큰 부가 됩니다."
+                    });
+                }
+            });
+        }
+
+        function renderGrid(filter) {
+            const grid = document.getElementById('card-grid');
+            grid.innerHTML = "";
+            
+            // 탭 버튼 색상 변경
+            document.querySelectorAll('nav button').forEach(b => b.classList.replace('bg-[#c1a461]', 'bg-gray-800'));
+            
+            allCards.filter(c => c.type === filter).forEach(card => {
+                const div = document.createElement('div');
+                div.className = "card-bg gold-border rounded-lg p-1 text-center cursor-pointer";
+                div.onclick = () => showDetail(card);
+                div.innerHTML = `<img src="${card.img}" class="w-full h-auto rounded mb-1"><div class="text-[9px] text-[#c1a461]">${card.name}</div>`;
+                grid.appendChild(div);
+            });
+        }
+
+        function showDetail(card, isDraw = false) {
+            const modal = document.getElementById('tarot-modal');
+            const cardView = document.getElementById('modal-card-view');
+            
+            document.getElementById('m-img').src = card.img;
+            document.getElementById('m-title').innerText = card.name;
+            document.getElementById('m-story').innerText = card.story;
+            document.getElementById('m-love').innerText = card.love;
+            document.getElementById('m-money').innerText = card.money;
+
+            cardView.classList.remove('flipped'); // 초기화 (뒷면이 보이게)
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+
+            // 뽑기일 경우에만 자동으로 뒤집히는 효과 (선택사항)
+            if(isDraw) {
+                setTimeout(() => cardView.classList.add('flipped'), 500);
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('tarot-modal').classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+
+        function drawCard() {
+            const random = allCards[Math.floor(Math.random() * allCards.length)];
+            showDetail(random, true);
+        }
+
+        window.onload = () => {
+            initData();
+            renderGrid('major');
+        };
+    </script>
+</body>
+</html>
